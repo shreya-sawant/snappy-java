@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - s390x-gha
 
 jobs:
   changes:
@@ -76,6 +77,44 @@ jobs:
       - name: JAR Integration Test
         env:
           TEST_JAVA_HOME: ${{ steps.test-jdk.outputs.path }}
+        run: ./script/test-jar-integration.sh
+  test-jdk-s390x:
+    strategy:
+      matrix:
+        version: [ '8', '11', '17', '21', '25' ]
+    name: test jdk${{ matrix.version }} on s390x
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
+    runs-on: S390X
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        id: test-jdk-s390x
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.version }}
+      # sbt 2 requires JDK 17+. Run sbt on JDK 21 and fork tests on the matrix JDK via TEST_JAVA_HOME
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache
+          key: ${{ runner.os }}-jdk${{ matrix.version }}-${{ hashFiles('**/*.sbt') }}
+          restore-keys: ${{ runner.os }}-jdk${{ matrix.version }}-
+      - name: Test
+        env:
+          TEST_JAVA_HOME: ${{ steps.test-jdk-s390x.outputs.path }}
+        run: |
+          if [ "${{ matrix.version }}" -ge "24" ]; then
+            export _JAVA_OPTIONS="--enable-native-access=ALL-UNNAMED"
+          fi
+          # testFull: sbt 2's test skips tests that passed in a cached previous run
+          ./sbt testFull
+      - name: JAR Integration Test
+        env:
+          TEST_JAVA_HOME: ${{ steps.test-jdk-s390x.outputs.path }}
         run: ./script/test-jar-integration.sh
   test-musl:
     strategy:
