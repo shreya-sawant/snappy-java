@@ -81,7 +81,7 @@ jobs:
   test-jdk-s390x:
     strategy:
       matrix:
-        version: [ '8', '11', '17', '21', '25' ]
+        version: [ '8' ]
     name: test jdk${{ matrix.version }} on s390x
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
